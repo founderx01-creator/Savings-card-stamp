@@ -3,94 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Savings Stamp Card</title>
-<meta name="theme-color" content="#1b1612">
+<title>SCC</title>
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#1b1612;color:#f5eadb;padding:calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+body{font-family:system-ui,sans-serif;background:#000;color:#fff;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
 main{max-width:520px;margin:auto}
-h1{font-size:1.8rem;margin-bottom:10px}
-p{color:#b9aa9a;line-height:1.45;margin-bottom:14px}
-button{font:inherit;color:#f5eadb;background:#261f1a;border:1px solid #45382f;border-radius:10px;padding:10px 13px;touch-action:manipulation}
-.sizes,.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.sizes button[aria-pressed=true]{background:#e4566e;border-color:#e4566e;color:#fff}
-.card{background:#261f1a;border:1px solid #45382f;border-radius:14px;padding:16px;margin-bottom:12px}
-#saved{font-size:2.2rem;font-weight:800;margin-right:4px}
-#bar{height:10px;background:#45382f;border-radius:5px;margin:12px 0;overflow:hidden}
-#fill{height:100%;background:#e4566e;width:0}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;margin-top:14px}
-#grid button{aspect-ratio:1;border-radius:50%;border:2px dashed #45382f;padding:0;font-weight:600}
-#grid button[aria-pressed=true]{background:#e4566e;border:2px solid #e4566e;color:#fff}
+button{font:inherit;color:#fff;background:#151515;border:2px solid #333;border-radius:14px;touch-action:manipulation}
+#home{padding:calc(20px + env(safe-area-inset-top)) 20px 0;text-align:center}
+#home img{width:112px;height:112px;border-radius:50%}
+.label{color:#aaa;margin-top:12px}
+#total{font-size:3rem;font-weight:800;color:#22c55e;margin-bottom:12px}
+.level{display:block;width:100%;text-align:left;padding:16px 18px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.row b{font-size:1.5rem}
+.row span{color:#22c55e}
+.row small{color:#aaa;font-size:.9rem}
+.bar{height:10px;background:#333;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:#22c55e}
+.tools{display:flex;justify-content:center;gap:10px;margin-top:10px}
+.tools button{padding:8px 14px;font-size:.85rem;color:#aaa}
+header{position:sticky;top:0;z-index:1;background:#000;display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 6px 8px}
+header button{padding:11px 16px;font-weight:700}
+#random{flex:1;background:#22c55e;border-color:#22c55e;color:#000}
+#grid{display:grid;grid-template-columns:repeat(11,1fr);gap:3px;padding:0 4px}
+#grid button{aspect-ratio:1;border-radius:7px;color:#ef4444;font-weight:700;font-size:.8rem;scroll-margin:90px}
+#grid button.done{background:#000;border-color:#22c55e;color:#22c55e;font-size:1.3rem}
 #grid button.pick{border:3px solid #facc15}
-.tools{justify-content:center;margin-top:24px}
 </style>
 </head>
 <body>
 <main>
-<h1>Savings Stamp Card</h1>
-<p>Pick any number, save that many rand, then tap it to stamp. Tap again to undo.</p>
-<div class="sizes" id="sizes"></div>
-<div class="card" aria-live="polite">
-<div><span id="saved">R0</span> saved</div>
-<div id="bar"><div id="fill"></div></div>
-<div id="status"></div>
-</div>
-<button id="random">🎲 Pick a number for me</button>
-<div id="grid"></div>
+<section id="home">
+<img src="icon-192.png" alt="$CC logo">
+<div class="label">Total saved</div>
+<div id="total">R0</div>
+<div id="levels"></div>
 <div class="tools">
-<button id="backup">Save backup</button>
-<button id="restore">Restore backup</button>
-<button id="reset">Start over</button>
+<button id="backup">Backup</button>
+<button id="restore">Restore</button>
 </div>
 <input type="file" id="file" accept=".json,application/json" hidden>
-<p style="text-align:center">Your stamps are saved on this phone only. Save a backup now and then.</p>
+</section>
+<section id="card" hidden>
+<header>
+<button id="back">‹ Back</button>
+<button id="random">🎲 Pick a number for me</button>
+</header>
+<div id="grid"></div>
+</section>
 </main>
 <script>
-const SIZES=[100,200,300],KEY='savings-cards';
+const LEVELS={100:'Beginner',200:'Pro',300:'Ultimate'},SIZES=[100,200,300],KEY='savings-cards';
 const $=id=>document.getElementById(id);
-const sum=n=>n*(n+1)/2,money=n=>'R'+n.toLocaleString('en-US');
-const clean=(a,max)=>new Set((Array.isArray(a)?a:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=max));
-let size=200,cards={};
+const max=n=>n*(n+1)/2,money=n=>'R'+n.toLocaleString('en-US');
+const added=s=>[...s].reduce((a,b)=>a+b,0);
+const clean=(a,size)=>new Set((Array.isArray(a)?a:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=size));
+let cards={},size=0;
 function load(d){
-  if(Array.isArray(d))d={size:300,stamps:{300:d}};
-  size=d&&SIZES.includes(d.size)?d.size:200;
+  if(Array.isArray(d))d={stamps:{300:d}};
   SIZES.forEach(n=>cards[n]=clean(d&&d.stamps&&d.stamps[n],n));
 }
-const data=()=>({size,stamps:Object.fromEntries(SIZES.map(n=>[n,[...cards[n]]]))});
+const data=()=>({stamps:Object.fromEntries(SIZES.map(n=>[n,[...cards[n]]]))});
 try{load(JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('savings-stamps')))}catch(e){load()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data()))}catch(e){alert('Could not save on this phone. Save a backup.')}}
-function render(){
-  const set=cards[size];let total=0;set.forEach(n=>total+=n);
-  $('saved').textContent=money(total);
-  $('status').textContent=set.size+' of '+size+' stamped · '+money(sum(size)-total)+' to go';
-  $('fill').style.width=100*total/sum(size)+'%';
-  [...$('sizes').children].forEach((b,i)=>b.setAttribute('aria-pressed',SIZES[i]===size));
-  [...$('grid').children].forEach((b,i)=>b.setAttribute('aria-pressed',set.has(i+1)));
+function paint(b,n){
+  const done=cards[size].has(n);
+  b.className=done?'done':'';
+  b.textContent=done?'✓':n;
+  b.setAttribute('aria-label',n+(done?' stamped':''));
 }
-function build(){
+function home(){
+  $('total').textContent=money(SIZES.reduce((t,n)=>t+added(cards[n]),0));
+  $('levels').textContent='';
+  SIZES.forEach(n=>{
+    const s=cards[n],b=document.createElement('button');
+    b.className='level';
+    b.innerHTML=`<div class="row"><b>${LEVELS[n]}</b><span>${n} squares</span></div>
+<div class="row"><small>${money(added(s))} of ${money(max(n))}</small><small>${s.size} of ${n}</small></div>
+<div class="bar"><i style="width:${100*added(s)/max(n)}%"></i></div>`;
+    b.onclick=()=>location.hash=n;
+    $('levels').appendChild(b);
+  });
+}
+function route(){
+  size=SIZES.find(n=>'#'+n===location.hash)||0;
+  $('home').hidden=!!size;$('card').hidden=!size;
+  if(!size){home();return}
   $('grid').textContent='';
   for(let n=1;n<=size;n++){
     const b=document.createElement('button');
-    b.textContent=n;
-    b.onclick=()=>{const s=cards[size];s.has(n)?s.delete(n):s.add(n);b.classList.remove('pick');save();render()};
+    paint(b,n);
+    b.onclick=()=>{const s=cards[size];s.has(n)?s.delete(n):s.add(n);paint(b,n);save()};
     $('grid').appendChild(b);
   }
-  render();
+  scrollTo(0,0);
 }
-SIZES.forEach(n=>{
-  const b=document.createElement('button');
-  b.textContent=n+' squares · '+money(sum(n));
-  b.onclick=()=>{size=n;save();build()};
-  $('sizes').appendChild(b);
-});
+$('back').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
 $('random').onclick=()=>{
-  const left=[...$('grid').children].filter((b,i)=>!cards[size].has(i+1));
+  const all=[...$('grid').children];
+  const left=all.map((b,i)=>i+1).filter(n=>!cards[size].has(n));
   if(!left.length)return alert('Card complete!');
-  [...$('grid').children].forEach(b=>b.classList.remove('pick'));
-  const b=left[Math.floor(Math.random()*left.length)];
-  b.classList.add('pick');b.scrollIntoView({block:'center',behavior:'smooth'});
+  all.forEach(b=>b.classList.remove('pick'));
+  const b=all[left[Math.floor(Math.random()*left.length)]-1];
+  b.classList.add('pick');b.scrollIntoView({block:'nearest',behavior:'smooth'});
 };
 $('backup').onclick=()=>{
   const a=document.createElement('a');
@@ -104,12 +124,12 @@ $('file').onchange=async e=>{
   try{
     const d=JSON.parse(await f.text());
     if(!Array.isArray(d)&&!(d&&d.stamps))throw 0;
-    if(confirm('Replace your current stamps with this backup?')){load(d);save();build()}
+    if(confirm('Replace your current stamps with this backup?')){load(d);save();home()}
   }catch(x){alert('That is not a backup file.')}
   e.target.value='';
 };
-$('reset').onclick=()=>{if(confirm('Clear all stamps on the '+size+' card?')){cards[size].clear();save();render()}};
-build();
+addEventListener('hashchange',route);
+route();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
