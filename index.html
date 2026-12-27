@@ -6,8 +6,8 @@
 <title>SCC</title>
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="scc-192.png">
+<link rel="apple-touch-icon" href="scc-192.png">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#000;color:#fff;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
@@ -34,31 +34,42 @@ header button{padding:11px 16px;font-weight:700}
 #grid button{aspect-ratio:1;border-radius:7px;color:#ef4444;font-weight:700;font-size:.8rem;scroll-margin:90px}
 #grid button.done{background:#000;border-color:#22c55e;color:#22c55e;font-size:1.3rem}
 #grid button.pick{border:3px solid #facc15}
+.hide .cash{filter:blur(8px);user-select:none}
+header{flex-wrap:wrap}
+#progress{width:100%}
+#pct{text-align:center;color:#22c55e;font-weight:700;margin-bottom:5px}
+#eye{display:block;margin:0 auto 12px;padding:7px 14px;font-size:.85rem;color:#aaa}
+#reset{display:block;margin:20px auto 0;padding:10px 18px;color:#ef4444;border-color:#ef4444}
+#about{color:#aaa;font-size:.85rem;line-height:1.5;margin-top:18px;padding-bottom:10px}
 </style>
 </head>
 <body>
 <main>
 <section id="home">
-<img src="icon-192.png" alt="$CC logo">
+<img src="scc-192.png" alt="$CC logo">
 <div class="label">Total saved</div>
-<div id="total">R0</div>
+<div id="total" class="cash">R0</div>
+<button id="eye"></button>
 <div id="levels"></div>
 <div class="tools">
 <button id="backup">Backup</button>
 <button id="restore">Restore</button>
 </div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<p id="about">SCC is a savings challenge. Choose a level, pick a number, save that many rand, then tap it to tick it off. It only keeps track: your money stays with you or your bank, and your ticks are saved on this phone.</p>
 </section>
 <section id="card" hidden>
 <header>
 <button id="back">‹ Back</button>
 <button id="random">🎲 Pick a number for me</button>
+<div id="progress"><div id="pct"></div><div class="bar"><i id="fill"></i></div></div>
 </header>
 <div id="grid"></div>
+<button id="reset">Reset this level</button>
 </section>
 </main>
 <script>
-const LEVELS={100:'Beginner',200:'Pro',300:'Ultimate'},SIZES=[100,200,300],KEY='savings-cards';
+const LEVELS={50:'Noob',100:'Beginner',200:'Pro',300:'Ultimate',500:'Ultimate Pro+'},SIZES=[50,100,200,300,500],KEY='savings-cards';
 const $=id=>document.getElementById(id);
 const max=n=>n*(n+1)/2,money=n=>'R'+n.toLocaleString('en-US');
 const added=s=>[...s].reduce((a,b)=>a+b,0);
@@ -71,6 +82,19 @@ function load(d){
 const data=()=>({stamps:Object.fromEntries(SIZES.map(n=>[n,[...cards[n]]]))});
 try{load(JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('savings-stamps')))}catch(e){load()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data()))}catch(e){alert('Could not save on this phone. Save a backup.')}}
+function percent(){
+  const p=100*added(cards[size])/max(size);
+  $('pct').textContent=(p>0&&p<0.1?'Less than 0.1':Math.floor(p*10)/10)+'% saved';
+  $('fill').style.width=p+'%';
+}
+let hidden=false;
+try{hidden=localStorage.getItem('scc-hide')==='1'}catch(e){}
+function eye(){
+  document.body.classList.toggle('hide',hidden);
+  $('eye').textContent=hidden?'👁 Show amounts':'🙈 Blur amounts';
+}
+$('eye').onclick=()=>{hidden=!hidden;try{localStorage.setItem('scc-hide',hidden?'1':'0')}catch(e){}eye()};
+eye();
 function paint(b,n){
   const done=cards[size].has(n);
   b.className=done?'done':'';
@@ -84,7 +108,7 @@ function home(){
     const s=cards[n],b=document.createElement('button');
     b.className='level';
     b.innerHTML=`<div class="row"><b>${LEVELS[n]}</b><span>${n} squares</span></div>
-<div class="row"><small>${money(added(s))} of ${money(max(n))}</small><small>${s.size} of ${n}</small></div>
+<div class="row"><small class="cash">${money(added(s))} of ${money(max(n))}</small><small>${s.size} of ${n}</small></div>
 <div class="bar"><i style="width:${100*added(s)/max(n)}%"></i></div>`;
     b.onclick=()=>location.hash=n;
     $('levels').appendChild(b);
@@ -98,9 +122,10 @@ function route(){
   for(let n=1;n<=size;n++){
     const b=document.createElement('button');
     paint(b,n);
-    b.onclick=()=>{const s=cards[size];s.has(n)?s.delete(n):s.add(n);paint(b,n);save()};
+    b.onclick=()=>{const s=cards[size];s.has(n)?s.delete(n):s.add(n);paint(b,n);percent();save()};
     $('grid').appendChild(b);
   }
+  percent();
   scrollTo(0,0);
 }
 $('back').onclick=()=>{history.replaceState(null,'',location.pathname);route()};
@@ -110,7 +135,13 @@ $('random').onclick=()=>{
   if(!left.length)return alert('Card complete!');
   all.forEach(b=>b.classList.remove('pick'));
   const b=all[left[Math.floor(Math.random()*left.length)]-1];
-  b.classList.add('pick');b.scrollIntoView({block:'nearest',behavior:'smooth'});
+  b.classList.add('pick');b.scrollIntoView({block:'center',behavior:'smooth'});
+};
+$('reset').onclick=()=>{
+  if(!cards[size].size)return alert('Nothing to reset.');
+  if(!confirm('Reset the '+LEVELS[size]+' level?'))return;
+  if(!confirm('Are you sure? All ticks on this level will be erased. This cannot be undone.'))return;
+  cards[size].clear();save();route();
 };
 $('backup').onclick=()=>{
   const a=document.createElement('a');
