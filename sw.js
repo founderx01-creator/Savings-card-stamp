@@ -1,5 +1,5 @@
-const CACHE='scc-v2';
-const FILES=['./','index.html','manifest.webmanifest','scc-192.png','scc-512.png'];
+const CACHE='scc-v3';
+const FILES=['./','index.html','manifest.webmanifest','scc-gold-192.png','scc-gold-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
