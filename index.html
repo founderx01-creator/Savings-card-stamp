@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Savings Stamp Card</title>
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f4f1e8;color:#1c1917;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;background:#14532d;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;text-align:center}
+h1{font-size:1rem;font-weight:600}
+#saved{font-size:2.4rem;font-weight:800}
+#status{font-size:.9rem}
+progress{width:100%;height:8px;margin-top:8px;accent-color:#facc15}
+main{max-width:520px;margin:auto;padding:16px}
+p{font-size:.9rem;margin-bottom:14px;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+#grid button{aspect-ratio:1;border-radius:50%;border:2px dashed #a8a29e;background:#fff;color:#1c1917;font-size:.95rem;font-weight:600;touch-action:manipulation}
+#grid button[aria-pressed=true]{background:#14532d;border:2px solid #facc15;color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:24px}
+.tools button{padding:10px 14px;border:1px solid #14532d;border-radius:8px;background:#fff;color:#14532d;font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+<h1>Savings Stamp Card</h1>
+<div id="saved" aria-live="polite">R0</div>
+<div id="status"></div>
+<progress id="bar" max="45150" value="0"></progress>
+</header>
+<main>
+<p>Pick any number, save that many rand, then tap it to stamp. Tap again to undo.</p>
+<div id="grid"></div>
+<div class="tools">
+<button id="backup">Save backup</button>
+<button id="restore">Restore backup</button>
+<button id="reset">Start over</button>
+</div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<p style="margin-top:14px">Your stamps are saved on this phone only. Save a backup now and then.</p>
+</main>
+<script>
+const N=300,TOTAL=N*(N+1)/2,KEY='savings-stamps';
+const $=id=>document.getElementById(id);
+const clean=a=>new Set((Array.isArray(a)?a:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=N));
+let stamped=new Set();
+try{stamped=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const money=n=>'R'+n.toLocaleString('en-US');
+function save(){try{localStorage.setItem(KEY,JSON.stringify([...stamped]))}catch(e){alert('Could not save on this phone. Save a backup.')}}
+function render(){
+  let sum=0;stamped.forEach(n=>sum+=n);
+  $('saved').textContent=money(sum)+' saved';
+  $('status').textContent=stamped.size+' of '+N+' stamped · '+money(TOTAL-sum)+' to go';
+  $('bar').value=sum;
+  [...$('grid').children].forEach((b,i)=>b.setAttribute('aria-pressed',stamped.has(i+1)));
+}
+for(let n=1;n<=N;n++){
+  const b=document.createElement('button');
+  b.textContent=n;
+  b.onclick=()=>{stamped.has(n)?stamped.delete(n):stamped.add(n);save();render()};
+  $('grid').appendChild(b);
+}
+$('backup').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify([...stamped])],{type:'application/json'}));
+  a.download='savings-backup.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!Array.isArray(data))throw 0;
+    if(confirm('Replace your current stamps with this backup?')){stamped=clean(data);save();render()}
+  }catch(x){alert('That is not a backup file.')}
+  e.target.value='';
+};
+$('reset').onclick=()=>{if(confirm('Clear all stamps?')){stamped.clear();save();render()}};
+render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
