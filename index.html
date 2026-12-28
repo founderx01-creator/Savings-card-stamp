@@ -41,12 +41,15 @@ header{flex-wrap:wrap}
 #eye{display:block;margin:0 auto 12px;padding:7px 14px;font-size:.85rem;color:#948e83}
 #reset{display:block;margin:20px auto 0;width:calc((min(100vw,520px) - 35px)*.3 + 6px);height:calc((min(100vw,520px) - 35px)*.1);border-radius:7px;font-size:.8rem;color:#948e83}
 #about{color:#948e83;font-size:.85rem;line-height:1.5;margin-top:18px;padding-bottom:10px}
+#account{display:block;width:100%;margin-top:14px;padding:10px;font:inherit;font-size:1.1rem;text-align:center;color:#efe9dc;background:#0e0e0e;border:2px solid #2b2822;border-radius:14px}
+#account:focus{outline:none;border-color:#d4af6a}
 </style>
 </head>
 <body>
 <main>
 <section id="home">
 <img src="scc-gold-192.png" alt="$CC logo">
+<input id="account" type="text" maxlength="30" placeholder="Account name" aria-label="Account name" autocomplete="off">
 <div class="label">Total saved</div>
 <div id="total" class="cash">R0</div>
 <button id="eye"></button>
@@ -75,11 +78,17 @@ const max=n=>n*(n+1)/2,money=n=>'R'+n.toLocaleString('en-US');
 const added=s=>[...s].reduce((a,b)=>a+b,0);
 const clean=(a,size)=>new Set((Array.isArray(a)?a:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=size));
 let cards={},size=0;
+let account='';
+try{account=localStorage.getItem('scc-account')||''}catch(e){}
+function setAccount(v){
+  account=String(v).slice(0,30);$('account').value=account;
+  try{localStorage.setItem('scc-account',account)}catch(e){}
+}
 function load(d){
   if(Array.isArray(d))d={stamps:{300:d}};
   SIZES.forEach(n=>cards[n]=clean(d&&d.stamps&&d.stamps[n],n));
 }
-const data=()=>({stamps:Object.fromEntries(SIZES.map(n=>[n,[...cards[n]]]))});
+const data=()=>({account,stamps:Object.fromEntries(SIZES.map(n=>[n,[...cards[n]]]))});
 try{load(JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('savings-stamps')))}catch(e){load()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data()))}catch(e){alert('Could not save on this phone. Save a backup.')}}
 function percent(){
@@ -95,6 +104,8 @@ function eye(){
 }
 $('eye').onclick=()=>{hidden=!hidden;try{localStorage.setItem('scc-hide',hidden?'1':'0')}catch(e){}eye()};
 eye();
+$('account').value=account;
+$('account').oninput=e=>setAccount(e.target.value);
 function paint(b,n){
   const done=cards[size].has(n);
   b.className=done?'done':'';
@@ -155,7 +166,7 @@ $('file').onchange=async e=>{
   try{
     const d=JSON.parse(await f.text());
     if(!Array.isArray(d)&&!(d&&d.stamps))throw 0;
-    if(confirm('Replace your current stamps with this backup?')){load(d);save();home()}
+    if(confirm('Replace your current stamps with this backup?')){load(d);if(typeof d.account==='string')setAccount(d.account);save();home()}
   }catch(x){alert('That is not a backup file.')}
   e.target.value='';
 };
